@@ -1,0 +1,169 @@
+/* =====================================================================
+ * OPAC+ — style przełącznika i dodatków. Wklej do preferencji OPACUserCSS.
+ * ===================================================================== */
+
+/* --- przełącznik (pływający, prawy dolny róg) --- */
+.opacplus {
+    position: fixed;
+    right: 1rem;
+    bottom: 1rem;
+    z-index: 1050;
+    display: flex;
+    align-items: center;
+    gap: .25rem;
+    font-size: .9rem;
+}
+.opacplus button {
+    border: 1px solid #ccc;
+    background: #fff;
+    color: #333;
+    border-radius: 2rem;
+    padding: .4rem .8rem;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, .15);
+    cursor: pointer;
+    line-height: 1.2;
+}
+.opacplus button:focus-visible { outline: 3px solid #0d6efd; outline-offset: 2px; }
+
+.opacplus-switch { display: inline-flex; align-items: center; gap: .5rem; }
+.opacplus-track {
+    position: relative;
+    width: 2.2rem;
+    height: 1.2rem;
+    border-radius: 1rem;
+    background: #bbb;
+    transition: background .2s;
+}
+.opacplus-track::after {
+    content: "";
+    position: absolute;
+    top: .15rem;
+    left: .15rem;
+    width: .9rem;
+    height: .9rem;
+    border-radius: 50%;
+    background: #fff;
+    transition: transform .2s;
+}
+.opacplus.is-on .opacplus-track { background: #198754; }
+.opacplus.is-on .opacplus-track::after { transform: translateX(1rem); }
+.opacplus.is-on .opacplus-switch { border-color: #198754; }
+
+.opacplus-more { padding: .4rem .6rem !important; }
+
+/* --- panel wyboru narzędzi --- */
+.opacplus-panel {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + .5rem);
+    width: 18rem;
+    background: #fff;
+    border: 1px solid #ccc;
+    border-radius: .5rem;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, .2);
+    padding: .75rem 1rem;
+}
+.opacplus-panel[hidden] { display: none; }
+.opacplus-panel-title { font-weight: bold; margin: 0 0 .5rem; }
+.opacplus-list { list-style: none; margin: 0; padding: 0; }
+.opacplus-list li { margin-bottom: .5rem; }
+.opacplus-list label { margin-left: .4rem; cursor: pointer; }
+.opacplus-list small { display: block; margin-left: 1.5rem; color: #666; }
+.opacplus-list .opacplus-elsewhere label::after { content: " (inne strony)"; color: #888; font-size: .8em; }
+.opacplus-list input:disabled + label { color: #999; }
+
+/* --- dodatek: Szerokość panelu faset --- */
+.opacplus-fw-btn { display: none; }
+@media (min-width: 992px) {
+    #search-facets h2.opacplus-fw-h2 {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: .25rem;
+    }
+    #search-facets h2.opacplus-fw-h2 > a { flex: 1 1 auto; text-align: center; }
+    .opacplus-fw-btn {
+        display: inline-block;
+        flex: 0 0 auto;
+        border: 1px solid transparent;
+        background: transparent;
+        color: inherit;
+        font-size: .8rem;
+        line-height: 1;
+        padding: .2rem .35rem;
+        border-radius: .25rem;
+        cursor: pointer;
+        opacity: .6;
+    }
+    .opacplus-fw-btn:hover:not(:disabled),
+    .opacplus-fw-btn:focus-visible { opacity: 1; border-color: currentColor; }
+    .opacplus-fw-btn:disabled { opacity: .2; cursor: default; }
+}
+
+/* --- dodatek: Rozwiń / zwiń wszystkie fasety --- */
+.opacplus-facet-actions { list-style: none; }
+
+/* --- dodatek: Fasety wykluczające --- */
+.opacplus-exclude {
+    display: inline-block;
+    margin-left: .3rem;
+    padding: 0 .35rem;
+    border: 1px solid currentColor;
+    border-radius: .25rem;
+    line-height: 1.1;
+    font-weight: bold;
+    text-decoration: none;
+    color: #b02a37;
+    opacity: .45;
+}
+.opacplus-exclude:hover, .opacplus-exclude:focus-visible { opacity: 1; text-decoration: none; }
+.opacplus-excluded { list-style: none; margin-bottom: .75rem; }
+.opacplus-excluded-title { font-weight: bold; display: block; }
+.opacplus-excluded ul { padding-left: 0; list-style: none; }
+.opacplus-excluded .facet-label { text-decoration: line-through; text-decoration-color: #b02a37; }
+.opacplus-excluded .facet-label a { text-decoration: none; }
+
+.opacplus-excl-note { margin-bottom: 1rem; }
+
+/* --- dodatek: Fasety łączone przez LUB --- */
+.opacplus-or {
+    width: 1rem;
+    height: 1rem;
+    margin: 0 .35rem 0 0;
+    vertical-align: -.15em;
+    accent-color: #198754;
+    cursor: pointer;
+}
+.opacplus-or:not(:checked) { opacity: .55; }
+.opacplus-or:hover, .opacplus-or:focus-visible { opacity: 1; }
+/* pasek „Zastosuj” przykleja się do góry ekranu, gdy przewijasz fasety */
+.opacplus-or-bar {
+    list-style: none;
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    margin: 0 -.3em .75rem;
+    padding: .4rem .3em;
+    background: #fff;
+    border-bottom: 1px solid #d2d2cf;
+    box-shadow: 0 3px 6px rgba(0, 0, 0, .12);
+}
+.opacplus-or-bar[hidden] { display: none; }
+.opacplus-orsection { list-style: none; margin-bottom: .75rem; }
+.opacplus-orsection-title { font-weight: bold; display: block; color: #146c43; }
+.opacplus-orsection ul { padding-left: 0; list-style: none; }
+.opacplus-orsection .facet-label a { text-decoration: none; }
+
+/* --- dodatek: Zwięzła lista wyników --- */
+.opacplus-viewtoggle { display: flex; align-items: center; gap: .4rem; }
+.opacplus-viewtoggle-label { font-size: .9em; }
+html.opacplus-compact .searchresults .title_summary > :not(a.title):not(.publisher):not(.rda264):not(.actions-menu) {
+    display: none !important;
+}
+html.opacplus-compact .searchresults .title_summary > .rda264 { display: block; }
+html.opacplus-compact .searchresults .title_summary > a.title { display: block; }
+html.opacplus-compact .searchresults .covercol { display: none; }
+html.opacplus-compact .searchresults .title_summary .actions-menu { margin-top: .15rem; }
+
+/* na wydruku przełącznik jest zbędny */
+@media print { .opacplus, .opacplus-fw-btn, .opacplus-facet-actions, .opacplus-exclude, .opacplus-or, .opacplus-or-bar, .opacplus-viewtoggle { display: none !important; } }
