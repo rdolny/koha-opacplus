@@ -35,9 +35,28 @@
         try { return JSON.parse(store.get(KEY_ADDONS) || '{}') || {}; } catch (e) { return {}; }
     }
 
+    /* Dodatki scalone w jeden: nowy jest wyłączony tylko wtedy, gdy czytelnik
+     * wyłączył wszystkie dawne. Stare klucze są usuwane z ustawień. */
+    var MERGED = {
+        facetpanel: ['facetwidth', 'facetcollapse', 'facetactivefirst']
+    };
+    function migratePrefs(p) {
+        var changed = false;
+        Object.keys(MERGED).forEach(function (id) {
+            var old = MERGED[id];
+            if (!old.some(function (k) { return k in p; })) { return; }
+            var allOff = old.every(function (k) { return p[k] === false; });
+            old.forEach(function (k) { delete p[k]; });
+            if (allOff && !(id in p)) { p[id] = false; }
+            changed = true;
+        });
+        if (changed) { store.set(KEY_ADDONS, JSON.stringify(p)); }
+        return p;
+    }
+
     var addons = [];          // zarejestrowane dodatki
     var active = {};          // id -> true, gdy enable() już wywołane
-    var prefs = readAddonPrefs();
+    var prefs = migratePrefs(readAddonPrefs());
     var isOn = store.get(KEY_ON) === '1';
     var ready = false;
     var ui = {};
@@ -73,7 +92,7 @@
 
     /* ---------- publiczne API ---------- */
     var api = {
-        version: '0.2.0',
+        version: '0.3.0',
         register: function (addon) {
             if (!addon || !addon.id) { return; }
             if (addons.some(function (a) { return a.id === addon.id; })) { return; }
@@ -198,182 +217,195 @@
  * DODATKI — każdy w osobnym bloku. Nowy dodatek = nowe OpacPlus.register().
  * ===================================================================== */
 
-/* --- Dodatek: szerokość panelu faset (lista wyników) ---------------
- * Strzałki po obu stronach nagłówka „Dostosuj wyszukiwanie” (#search-facets h2)
- * zmieniają klasy siatki Bootstrapa: kolumna faset col-lg-N, wyniki col-lg-(12-N).
- * Zakres N: 2–10, domyślnie 2. Wartość w localStorage (ten sam klucz co we
- * wcześniejszym skrypcie, więc dotychczasowe ustawienie czytelników zostaje).
+/* --- Dodatek: panel faset (lista wyników) ----------------------------
+ * Trzy usprawnienia panelu faset w jednym dodatku:
+ *  1. Szerokość: strzałki po obu stronach nagłówka „Dostosuj wyszukiwanie”
+ *     (#search-facets h2) zmieniają klasy siatki Bootstrapa: kolumna faset
+ *     col-lg-N, wyniki col-lg-(12-N). Zakres N: 2–10, domyślnie 2. Wartość
+ *     w localStorage (ten sam klucz co we wcześniejszym skrypcie, więc
+ *     dotychczasowe ustawienie czytelników zostaje).
+ *  2. Rozwiń / zwiń: linki „Rozwiń wszystkie | Zwiń wszystkie” na górze listy
+ *     faset (klasy Bootstrapa .facet-collapse (.show) i .facet-toggle).
+ *  3. Aktywne na górze: grupy faset użyte do zawężenia wyników idą na początek
+ *     listy, pod linkami rozwiń/zwiń i dodatkowymi filtrami (#search-filters).
+ *     Pozostałe grupy zachowują kolejność ustaloną przez administratora.
+ *     Aktywna grupa = zawiera .facet-label-selected albo jej pole jest użyte
+ *     w adresie jako alternatywa (limit=mc-pole:…) lub wykluczenie
+ *     (limit=-pole:…); dostępność = zawiera <strong> („Pokazuj tylko rekordy
+ *     z dostępnymi egzemplarzami”).
+ * Części są niezależne: gdy jednej brakuje elementu strony, pozostałe działają.
  */
 (function () {
-    var KEY = 'koha_opac_facet_width';
-    var DEF = 2, MIN = 2, MAX = 10;
-    var RE = /(^|\s)col-lg-\d+(?=\s|$)/g;
-    var side, main, h2, btnL, btnR, origSide, origMain;
+    var ID = 'facetpanel';
 
-    function getW() {
-        var v = parseInt(OpacPlus.store.get(KEY), 10);
-        return isNaN(v) ? DEF : Math.min(MAX, Math.max(MIN, v));
-    }
-    function setCol(node, n) {
-        node.className = (node.className.replace(RE, ' ') + ' col-lg-' + n).replace(/\s+/g, ' ').trim();
-    }
-    function apply(w) {
-        setCol(side, w);
-        setCol(main, 12 - w);
-        btnL.disabled = w <= MIN;
-        btnR.disabled = w >= MAX;
-        btnL.title = 'Zwęź panel faset (teraz ' + w + '/12)';
-        btnR.title = 'Poszerz panel faset (teraz ' + w + '/12)';
-    }
-    function change(d) {
-        var w = Math.min(MAX, Math.max(MIN, getW() + d));
-        OpacPlus.store.set(KEY, String(w));
-        apply(w);
-    }
-    function mkBtn(cls, label, sym, d) {
-        var b = document.createElement('button');
-        b.type = 'button';
-        b.className = 'opacplus-fw-btn ' + cls;
-        b.setAttribute('aria-label', label);
-        b.textContent = sym;
-        b.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); change(d); });
-        return b;
-    }
+    /* ---- 1. szerokość panelu faset ---- */
+    var width = (function () {
+        var KEY = 'koha_opac_facet_width';
+        var DEF = 2, MIN = 2, MAX = 10;
+        var RE = /(^|\s)col-lg-\d+(?=\s|$)/g;
+        var side, main, h2, btnL, btnR, origSide, origMain;
 
-    OpacPlus.register({
-        id: 'facetwidth',
-        name: 'Szerokość panelu faset',
-        description: 'Strzałki przy „Dostosuj wyszukiwanie” zmieniają szerokość kolumny faset',
-        pages: ['results'],
-        enable: function () {
-            var fc = document.getElementById('facetcontainer');
-            side = fc && fc.closest('[class*="col-lg-"]');
-            main = document.querySelector('.maincontent');
-            h2 = document.querySelector('#search-facets h2');
-            if (!side || !main || !h2) { side = main = h2 = null; return; }
-
-            origSide = side.className;
-            origMain = main.className;
-            h2.classList.add('opacplus-fw-h2');
-            btnL = mkBtn('opacplus-fw-left', 'Zwęź panel faset', '◀', -1);
-            btnR = mkBtn('opacplus-fw-right', 'Poszerz panel faset', '▶', +1);
-            h2.insertBefore(btnL, h2.firstChild);
-            h2.appendChild(btnR);
-            apply(getW());
-        },
-        disable: function () {
-            if (!side) { return; }
-            side.className = origSide;
-            main.className = origMain;
-            h2.classList.remove('opacplus-fw-h2');
-            [btnL, btnR].forEach(function (b) { if (b && b.parentNode) { b.parentNode.removeChild(b); } });
-            side = main = h2 = btnL = btnR = null;
+        function getW() {
+            var v = parseInt(OpacPlus.store.get(KEY), 10);
+            return isNaN(v) ? DEF : Math.min(MAX, Math.max(MIN, v));
         }
-    });
-})();
-
-/* --- Dodatek: Rozwiń / zwiń wszystkie fasety (lista wyników) -------
- * Dodaje na górze listy faset linki „Rozwiń wszystkie | Zwiń wszystkie”.
- * Działa na klasach Bootstrapa: .facet-collapse (.show) i .facet-toggle.
- */
-(function () {
-    var box;
-    function setAll(open) {
-        Array.prototype.forEach.call(document.querySelectorAll('#search-facets .facet-collapse'), function (n) {
-            n.classList.toggle('show', open);
-        });
-        Array.prototype.forEach.call(document.querySelectorAll('#search-facets .facet-toggle'), function (t) {
-            t.setAttribute('aria-expanded', open ? 'true' : 'false');
-            t.classList.toggle('collapsed', !open);
-        });
-    }
-    function link(text, open) {
-        var a = document.createElement('a');
-        a.href = '#';
-        a.className = 'btn btn-link btn-sm p-0 text-decoration-none';
-        a.textContent = text;
-        a.addEventListener('click', function (e) { e.preventDefault(); setAll(open); });
-        return a;
-    }
-
-    OpacPlus.register({
-        id: 'facetcollapse',
-        name: 'Rozwiń / zwiń wszystkie fasety',
-        description: 'Linki nad listą faset',
-        pages: ['results'],
-        enable: function () {
-            var list = document.querySelector('#search-facets ul.menu-collapse');
-            if (!list) { return; }
-            box = document.createElement('li');
-            box.className = 'opacplus-facet-actions opacplus-fixed facet-global-actions mb-2 ms-2';
-            var sep = document.createElement('span');
-            sep.className = 'text-muted mx-1';
-            sep.textContent = '|';
-            box.appendChild(link('Rozwiń wszystkie', true));
-            box.appendChild(sep);
-            box.appendChild(link('Zwiń wszystkie', false));
-            list.insertBefore(box, list.firstChild);
-        },
-        disable: function () {
-            if (box && box.parentNode) { box.parentNode.removeChild(box); }
-            box = null;
+        function setCol(node, n) {
+            node.className = (node.className.replace(RE, ' ') + ' col-lg-' + n).replace(/\s+/g, ' ').trim();
         }
-    });
-})();
+        function apply(w) {
+            setCol(side, w);
+            setCol(main, 12 - w);
+            btnL.disabled = w <= MIN;
+            btnR.disabled = w >= MAX;
+            btnL.title = 'Zwęź panel faset (teraz ' + w + '/12)';
+            btnR.title = 'Poszerz panel faset (teraz ' + w + '/12)';
+        }
+        function change(d) {
+            var w = Math.min(MAX, Math.max(MIN, getW() + d));
+            OpacPlus.store.set(KEY, String(w));
+            apply(w);
+        }
+        function mkBtn(cls, label, sym, d) {
+            var b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'opacplus-fw-btn ' + cls;
+            b.setAttribute('aria-label', label);
+            b.textContent = sym;
+            b.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); change(d); });
+            return b;
+        }
 
-/* --- Dodatek: aktywne fasety na górze (lista wyników) ---------------
- * Grupy faset, w których użyto wartości do zawężenia wyników, przenosi na
- * początek listy. Na samej górze zostają: linki „Rozwiń/Zwiń wszystkie”
- * oraz dodatkowe filtry (#search-filters). Pozostałe grupy zachowują
- * kolejność ustaloną przez administratora.
- * Aktywna grupa = zawiera .facet-label-selected albo jej pole jest użyte w adresie
- * jako alternatywa (limit=mc-pole:…) lub wykluczenie (limit=-pole:…); dostępność = zawiera <strong>
- * („Pokazuj tylko rekordy z dostępnymi egzemplarzami”).
- */
-(function () {
-    var list, original;
+        return {
+            enable: function () {
+                var fc = document.getElementById('facetcontainer');
+                side = fc && fc.closest('[class*="col-lg-"]');
+                main = document.querySelector('.maincontent');
+                h2 = document.querySelector('#search-facets h2');
+                if (!side || !main || !h2) { side = main = h2 = null; return; }
 
-    function isFixed(li) {
-        return li.id === 'search-filters' || li.classList.contains('opacplus-fixed');
-    }
-    function isActive(li) {
-        if (li.id === 'availability_facet') { return !!li.querySelector('.facet-collapse strong'); }
-        if (li.querySelector('.facet-label-selected')) { return true; }
-        // pole użyte w alternatywie (mc-pole:…) lub wykluczeniu (-pole:…)
-        var field = li.id.replace(/_id$/, '');
-        return new URL(window.location.href).searchParams.getAll('limit').some(function (l) {
-            var m = l.match(/^(?:mc-|-)([\w-]+)(?:,[\w-]+)*:/);
-            return m && m[1] === field;
-        });
-    }
-    function groups() {
-        return Array.prototype.filter.call(list.children, function (n) {
-            return n.tagName === 'LI' && !isFixed(n);
-        });
-    }
+                origSide = side.className;
+                origMain = main.className;
+                h2.classList.add('opacplus-fw-h2');
+                btnL = mkBtn('opacplus-fw-left', 'Zwęź panel faset', '◀', -1);
+                btnR = mkBtn('opacplus-fw-right', 'Poszerz panel faset', '▶', +1);
+                h2.insertBefore(btnL, h2.firstChild);
+                h2.appendChild(btnR);
+                apply(getW());
+            },
+            disable: function () {
+                if (!side) { return; }
+                side.className = origSide;
+                main.className = origMain;
+                h2.classList.remove('opacplus-fw-h2');
+                [btnL, btnR].forEach(function (b) { if (b && b.parentNode) { b.parentNode.removeChild(b); } });
+                side = main = h2 = btnL = btnR = null;
+            }
+        };
+    })();
 
-    OpacPlus.register({
-        id: 'facetactivefirst',
-        name: 'Aktywne fasety na górze',
-        description: 'Fasety użyte do zawężenia wyników są wyświetlane jako pierwsze',
-        pages: ['results'],
-        enable: function () {
-            list = document.querySelector('#search-facets ul.menu-collapse');
-            if (!list) { return; }
-            original = groups();
-            var active = original.filter(isActive);
-            var rest = original.filter(function (li) { return !isActive(li); });
-            active.concat(rest).forEach(function (li) { list.appendChild(li); });
-            active.forEach(function (li) { li.classList.add('opacplus-facet-active'); });
-        },
-        disable: function () {
-            if (!list || !original) { return; }
-            original.forEach(function (li) {
-                li.classList.remove('opacplus-facet-active');
-                if (li.parentNode === list) { list.appendChild(li); }
+    /* ---- 2. rozwiń / zwiń wszystkie ---- */
+    var collapse = (function () {
+        var box;
+        function setAll(open) {
+            Array.prototype.forEach.call(document.querySelectorAll('#search-facets .facet-collapse'), function (n) {
+                n.classList.toggle('show', open);
             });
-            list = original = null;
+            Array.prototype.forEach.call(document.querySelectorAll('#search-facets .facet-toggle'), function (t) {
+                t.setAttribute('aria-expanded', open ? 'true' : 'false');
+                t.classList.toggle('collapsed', !open);
+            });
         }
+        function link(text, open) {
+            var a = document.createElement('a');
+            a.href = '#';
+            a.className = 'btn btn-link btn-sm p-0 text-decoration-none';
+            a.textContent = text;
+            a.addEventListener('click', function (e) { e.preventDefault(); setAll(open); });
+            return a;
+        }
+
+        return {
+            enable: function () {
+                var list = document.querySelector('#search-facets ul.menu-collapse');
+                if (!list) { return; }
+                box = document.createElement('li');
+                box.className = 'opacplus-facet-actions opacplus-fixed facet-global-actions mb-2 ms-2';
+                var sep = document.createElement('span');
+                sep.className = 'text-muted mx-1';
+                sep.textContent = '|';
+                box.appendChild(link('Rozwiń wszystkie', true));
+                box.appendChild(sep);
+                box.appendChild(link('Zwiń wszystkie', false));
+                list.insertBefore(box, list.firstChild);
+            },
+            disable: function () {
+                if (box && box.parentNode) { box.parentNode.removeChild(box); }
+                box = null;
+            }
+        };
+    })();
+
+    /* ---- 3. aktywne fasety na górze ---- */
+    var activeFirst = (function () {
+        var list, original;
+
+        function isFixed(li) {
+            return li.id === 'search-filters' || li.classList.contains('opacplus-fixed');
+        }
+        function isActive(li) {
+            if (li.id === 'availability_facet') { return !!li.querySelector('.facet-collapse strong'); }
+            if (li.querySelector('.facet-label-selected')) { return true; }
+            // pole użyte w alternatywie (mc-pole:…) lub wykluczeniu (-pole:…)
+            var field = li.id.replace(/_id$/, '');
+            return new URL(window.location.href).searchParams.getAll('limit').some(function (l) {
+                var m = l.match(/^(?:mc-|-)([\w-]+)(?:,[\w-]+)*:/);
+                return m && m[1] === field;
+            });
+        }
+        function groups() {
+            return Array.prototype.filter.call(list.children, function (n) {
+                return n.tagName === 'LI' && !isFixed(n);
+            });
+        }
+
+        return {
+            enable: function () {
+                list = document.querySelector('#search-facets ul.menu-collapse');
+                if (!list) { return; }
+                original = groups();
+                var active = original.filter(isActive);
+                var rest = original.filter(function (li) { return !isActive(li); });
+                active.concat(rest).forEach(function (li) { list.appendChild(li); });
+                active.forEach(function (li) { li.classList.add('opacplus-facet-active'); });
+            },
+            disable: function () {
+                if (!list || !original) { return; }
+                original.forEach(function (li) {
+                    li.classList.remove('opacplus-facet-active');
+                    if (li.parentNode === list) { list.appendChild(li); }
+                });
+                list = original = null;
+            }
+        };
+    })();
+
+    // Kolejność ma znaczenie: linki rozwiń/zwiń muszą być na liście, zanim
+    // grupy zostaną przestawione. Wyłączanie w odwrotnej kolejności.
+    var parts = [width, collapse, activeFirst];
+    function run(fn, list) {
+        list.forEach(function (p) {
+            try { p[fn](); }
+            catch (e) { if (window.console) { console.error('[OPAC+] ' + ID + '.' + fn + ':', e); } }
+        });
+    }
+
+    OpacPlus.register({
+        id: ID,
+        name: 'Panel faset',
+        description: 'Szerokość panelu (strzałki ◀ ▶), linki „Rozwiń / Zwiń wszystkie” i aktywne fasety na górze listy',
+        pages: ['results'],
+        enable: function () { run('enable', parts); },
+        disable: function () { run('disable', parts.slice().reverse()); }
     });
 })();
 
