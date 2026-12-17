@@ -15,6 +15,9 @@
  *   opacplus.on      – "1" gdy tryb narzędzi jest włączony
  *   opacplus.addons  – JSON { idDodatku: false } dla dodatków wyłączonych ręcznie
  * Gdy tryb jest wyłączony, żaden dodatek nie jest uruchamiany: OPAC działa standardowo.
+ *
+ * Język: teksty są po polsku, gdy <html lang> OPAC-a zaczyna się od „pl”,
+ * w każdym innym języku po angielsku. Dodatki używają OpacPlus.t('pl', 'en').
  * ===================================================================== */
 (function () {
     'use strict';
@@ -24,6 +27,10 @@
     var KEY_ON = 'opacplus.on';
     var KEY_ADDONS = 'opacplus.addons';
     var ROOT_CLASS = 'opacplus-on';
+
+    /* ---------- język: polski dla pl, angielski dla pozostałych ---------- */
+    var LANG = /^pl(-|_|$)/i.test(document.documentElement.getAttribute('lang') || '') ? 'pl' : 'en';
+    function t(pl, en) { return LANG === 'pl' ? pl : en; }
 
     /* ---------- bezpieczny dostęp do localStorage ---------- */
     var store = {
@@ -92,7 +99,7 @@
 
     /* ---------- publiczne API ---------- */
     var api = {
-        version: '0.3.0',
+        version: '0.4.0',
         register: function (addon) {
             if (!addon || !addon.id) { return; }
             if (addons.some(function (a) { return a.id === addon.id; })) { return; }
@@ -112,6 +119,8 @@
             sync();
         },
         list: function () { return addons.slice(); },
+        lang: LANG,    // 'pl' albo 'en'
+        t: t,          // t('tekst polski', 'English text')
         store: store   // get/set w localStorage dla dodatków
     };
     window.OpacPlus = api;
@@ -130,20 +139,20 @@
         var sw = el('button', {
             type: 'button', id: 'opacplus-switch', 'class': 'opacplus-switch',
             role: 'switch', 'aria-checked': 'false',
-            title: 'Włącz lub wyłącz dodatkowe narzędzia OPAC'
+            title: t('Włącz lub wyłącz dodatkowe narzędzia OPAC', 'Turn extra OPAC tools on or off')
         });
         sw.appendChild(el('span', { 'class': 'opacplus-track', 'aria-hidden': 'true' }));
-        sw.appendChild(el('span', { 'class': 'opacplus-label' }, 'Narzędzia'));
+        sw.appendChild(el('span', { 'class': 'opacplus-label' }, t('Narzędzia', 'Tools')));
         sw.addEventListener('click', api.toggle);
 
         var more = el('button', {
             type: 'button', 'class': 'opacplus-more', 'aria-expanded': 'false',
-            'aria-controls': 'opacplus-panel', title: 'Wybierz narzędzia'
+            'aria-controls': 'opacplus-panel', title: t('Wybierz narzędzia', 'Choose tools')
         }, '⚙');
-        more.appendChild(el('span', { 'class': 'visually-hidden' }, ' Wybierz narzędzia'));
+        more.appendChild(el('span', { 'class': 'visually-hidden' }, ' ' + t('Wybierz narzędzia', 'Choose tools')));
 
         var panel = el('div', { id: 'opacplus-panel', 'class': 'opacplus-panel', hidden: 'hidden' });
-        panel.appendChild(el('p', { 'class': 'opacplus-panel-title' }, 'Dostępne narzędzia'));
+        panel.appendChild(el('p', { 'class': 'opacplus-panel-title' }, t('Dostępne narzędzia', 'Available tools')));
         var list = el('ul', { 'class': 'opacplus-list' });
         panel.appendChild(list);
 
@@ -181,7 +190,11 @@
             li.appendChild(cb);
             li.appendChild(lab);
             if (a.description) { li.appendChild(el('small', {}, a.description)); }
-            if (!appliesHere(a)) { li.className = 'opacplus-elsewhere'; li.title = 'Działa na innych stronach katalogu'; }
+            if (!appliesHere(a)) {
+                li.className = 'opacplus-elsewhere';
+                li.title = t('Działa na innych stronach katalogu', 'Works on other catalog pages');
+                lab.setAttribute('data-note', t(' (inne strony)', ' (other pages)'));
+            }
             ui.list.appendChild(li);
         });
     }
@@ -237,6 +250,7 @@
  */
 (function () {
     var ID = 'facetpanel';
+    var t = OpacPlus.t;
 
     /* ---- 1. szerokość panelu faset ---- */
     var width = (function () {
@@ -257,8 +271,8 @@
             setCol(main, 12 - w);
             btnL.disabled = w <= MIN;
             btnR.disabled = w >= MAX;
-            btnL.title = 'Zwęź panel faset (teraz ' + w + '/12)';
-            btnR.title = 'Poszerz panel faset (teraz ' + w + '/12)';
+            btnL.title = t('Zwęź panel faset (teraz ', 'Narrow the facet panel (now ') + w + '/12)';
+            btnR.title = t('Poszerz panel faset (teraz ', 'Widen the facet panel (now ') + w + '/12)';
         }
         function change(d) {
             var w = Math.min(MAX, Math.max(MIN, getW() + d));
@@ -286,8 +300,8 @@
                 origSide = side.className;
                 origMain = main.className;
                 h2.classList.add('opacplus-fw-h2');
-                btnL = mkBtn('opacplus-fw-left', 'Zwęź panel faset', '◀', -1);
-                btnR = mkBtn('opacplus-fw-right', 'Poszerz panel faset', '▶', +1);
+                btnL = mkBtn('opacplus-fw-left', t('Zwęź panel faset', 'Narrow the facet panel'), '◀', -1);
+                btnR = mkBtn('opacplus-fw-right', t('Poszerz panel faset', 'Widen the facet panel'), '▶', +1);
                 h2.insertBefore(btnL, h2.firstChild);
                 h2.appendChild(btnR);
                 apply(getW());
@@ -333,9 +347,9 @@
                 var sep = document.createElement('span');
                 sep.className = 'text-muted mx-1';
                 sep.textContent = '|';
-                box.appendChild(link('Rozwiń wszystkie', true));
+                box.appendChild(link(t('Rozwiń wszystkie', 'Expand all'), true));
                 box.appendChild(sep);
-                box.appendChild(link('Zwiń wszystkie', false));
+                box.appendChild(link(t('Zwiń wszystkie', 'Collapse all'), false));
                 list.insertBefore(box, list.firstChild);
             },
             disable: function () {
@@ -401,8 +415,9 @@
 
     OpacPlus.register({
         id: ID,
-        name: 'Panel faset',
-        description: 'Szerokość panelu (strzałki ◀ ▶), linki „Rozwiń / Zwiń wszystkie” i aktywne fasety na górze listy',
+        name: t('Panel faset', 'Facet panel'),
+        description: t('Szerokość panelu (strzałki ◀ ▶), linki „Rozwiń / Zwiń wszystkie” i aktywne fasety na górze listy',
+            'Panel width (◀ ▶ arrows), “Expand / Collapse all” links and active facets at the top of the list'),
         pages: ['results'],
         enable: function () { run('enable', parts); },
         disable: function () { run('disable', parts.slice().reverse()); }
@@ -422,6 +437,7 @@
  */
 (function () {
     var KEY = 'opacplus.excludelabels';
+    var t = OpacPlus.t;
     var added = [], box;
 
     function labels() {
@@ -473,8 +489,8 @@
                 b.href = ex.url;
                 b.className = 'opacplus-exclude';
                 b.textContent = '−';
-                b.title = 'Wyklucz: ' + v;
-                b.setAttribute('aria-label', 'Wyklucz ' + (g ? g + ': ' : '') + v);
+                b.title = t('Wyklucz: ', 'Exclude: ') + v;
+                b.setAttribute('aria-label', t('Wyklucz ', 'Exclude ') + (g ? g + ': ' : '') + v);
                 b.addEventListener('click', function () { saveLabel(ex.limit, g, v); });
                 var row = a.closest('li');
                 row.appendChild(b);
@@ -492,7 +508,7 @@
         box.className = 'opacplus-excluded opacplus-fixed';
         var h = document.createElement('span');
         h.className = 'opacplus-excluded-title';
-        h.textContent = 'Wykluczone';
+        h.textContent = t('Wykluczone', 'Excluded');
         box.appendChild(h);
         var ul = document.createElement('ul');
         current.forEach(function (lim) {
@@ -504,7 +520,7 @@
             lab.textContent = (info.g ? info.g + ': ' : '') + info.v + ' ';
             var x = document.createElement('a');
             x.href = removeUrl(lim);
-            x.title = 'Usuń wykluczenie: ' + info.v;
+            x.title = t('Usuń wykluczenie: ', 'Remove exclusion: ') + info.v;
             x.innerHTML = '<span class="badge facet-remove">x</span>';
             lab.appendChild(x);
             item.appendChild(lab);
@@ -521,8 +537,9 @@
 
     OpacPlus.register({
         id: 'facetexclude',
-        name: 'Fasety wykluczające',
-        description: 'Przycisk „−” przy wartości fasety pokazuje wyniki bez tej wartości',
+        name: t('Fasety wykluczające', 'Exclude facets'),
+        description: t('Przycisk „−” przy wartości fasety pokazuje wyniki bez tej wartości',
+            'The “−” button next to a facet value shows results without that value'),
         pages: ['results'],
         enable: function () { addButtons(); addExcludedBox(); },
         disable: function () {
@@ -547,6 +564,8 @@
 (function () {
     var LKEY = 'opacplus.excludelabels';   // wspólny słownik etykiet (wykluczenia + LUB)
     var MC = /^mc-([\w-]+)(?:,[\w-]+)*:(.*)$/;
+    var t = OpacPlus.t;
+    var APPLY = t('Zastosuj wybrane (LUB)', 'Apply selected (OR)');
     var boxes = [], bar, section;
 
     function labels() {
@@ -587,7 +606,7 @@
         var mc = currentMc();
         var n = boxes.filter(function (b) { return b.cb.checked !== !!mc[b.k]; }).length;
         bar.hidden = !n;
-        bar.querySelector('.btn-success').textContent = 'Zastosuj wybrane (LUB)' + (n ? ' · ' + n : '');
+        bar.querySelector('.btn-success').textContent = APPLY + (n ? ' · ' + n : '');
     }
     function apply() {
         var mc = currentMc(), add = [], remove = [], lab = [];
@@ -617,8 +636,8 @@
                 cb.type = 'checkbox';
                 cb.className = 'opacplus-or';
                 cb.checked = !!mc[k];
-                cb.title = 'Zaznacz, aby połączyć przez LUB: ' + v;
-                cb.setAttribute('aria-label', 'Dodaj do alternatywy (LUB) ' + (g ? g + ': ' : '') + v);
+                cb.title = t('Zaznacz, aby połączyć przez LUB: ', 'Select to combine with OR: ') + v;
+                cb.setAttribute('aria-label', t('Dodaj do alternatywy (LUB) ', 'Add to OR group ') + (g ? g + ': ' : '') + v);
                 cb.addEventListener('change', updateBar);
                 var row = a.closest('li');
                 row.insertBefore(cb, row.firstChild);
@@ -634,12 +653,12 @@
         var go = document.createElement('button');
         go.type = 'button';
         go.className = 'btn btn-success btn-sm';
-        go.textContent = 'Zastosuj wybrane (LUB)';
+        go.textContent = APPLY;
         go.addEventListener('click', apply);
         var reset = document.createElement('button');
         reset.type = 'button';
         reset.className = 'btn btn-link btn-sm';
-        reset.textContent = 'Anuluj';
+        reset.textContent = t('Anuluj', 'Cancel');
         reset.addEventListener('click', function () {
             var mc = currentMc();
             boxes.forEach(function (b) { b.cb.checked = !!mc[b.k]; });
@@ -663,20 +682,20 @@
         section.className = 'opacplus-orsection opacplus-fixed';
         var h = document.createElement('span');
         h.className = 'opacplus-orsection-title';
-        h.textContent = 'Dowolna z (LUB)';
+        h.textContent = t('Dowolna z (LUB)', 'Any of (OR)');
         section.appendChild(h);
         var ul = document.createElement('ul');
         Object.keys(byField).forEach(function (f) {
             var item = document.createElement('li');
             item.appendChild(document.createTextNode(byField[f].g + ': '));
             byField[f].items.forEach(function (it, i) {
-                if (i) { item.appendChild(document.createTextNode(' lub ')); }
+                if (i) { item.appendChild(document.createTextNode(t(' lub ', ' or '))); }
                 var s = document.createElement('span');
                 s.className = 'facet-label';
                 s.textContent = it.v + ' ';
                 var x = document.createElement('a');
                 x.href = buildUrl([], [it.k]);
-                x.title = 'Usuń z alternatywy: ' + it.v;
+                x.title = t('Usuń z alternatywy: ', 'Remove from OR group: ') + it.v;
                 x.innerHTML = '<span class="badge facet-remove">x</span>';
                 s.appendChild(x);
                 item.appendChild(s);
@@ -698,8 +717,9 @@
 
     OpacPlus.register({
         id: 'facetor',
-        name: 'Fasety łączone przez LUB',
-        description: 'Zielone pole przed wartością: zaznacz kilka i zastosuj',
+        name: t('Fasety łączone przez LUB', 'Facets combined with OR'),
+        description: t('Zielone pole przed wartością: zaznacz kilka i zastosuj',
+            'Green box before a value: select several and apply'),
         pages: ['results'],
         enable: function () {
             var list = document.querySelector('#search-facets ul.menu-collapse');
@@ -726,6 +746,7 @@
  */
 (function () {
     var KEY = 'opacplus.compact';
+    var t = OpacPlus.t;
     var box, wrapped = [];
 
     function setView(compact) {
@@ -764,8 +785,9 @@
 
     OpacPlus.register({
         id: 'compactresults',
-        name: 'Zwięzła lista wyników',
-        description: 'Przełącznik widoku: tylko tytuł i szczegóły wydania',
+        name: t('Zwięzła lista wyników', 'Compact results list'),
+        description: t('Przełącznik widoku: tylko tytuł i szczegóły wydania',
+            'View switch: title and publication details only'),
         pages: ['results'],
         enable: function () {
             if (!document.querySelector('.searchresults .title_summary')) { return; }
@@ -774,13 +796,13 @@
             box.className = 'col-auto opacplus-viewtoggle';
             var lab = document.createElement('span');
             lab.className = 'opacplus-viewtoggle-label';
-            lab.textContent = 'Widok:';
+            lab.textContent = t('Widok:', 'View:');
             var grp = document.createElement('div');
             grp.className = 'btn-group';
             grp.setAttribute('role', 'group');
-            grp.setAttribute('aria-label', 'Widok listy wyników');
-            grp.appendChild(btn('full', 'Pełny'));
-            grp.appendChild(btn('compact', 'Zwięzły'));
+            grp.setAttribute('aria-label', t('Widok listy wyników', 'Results list view'));
+            grp.appendChild(btn('full', t('Pełny', 'Full')));
+            grp.appendChild(btn('compact', t('Zwięzły', 'Compact')));
             box.appendChild(lab);
             box.appendChild(grp);
             // na lewo od sortowania, żeby go nie przesuwać (paginacja .col się zwęża)
@@ -811,6 +833,7 @@
  */
 (function () {
     var note;
+    var t = OpacPlus.t;
     var EX = /^-[\w,-]+:/, MC = /^mc-([\w-]+)(?:,[\w-]+)*:(.*)$/;
     function lims() { return new URL(window.location.href).searchParams.getAll('limit'); }
     function labels() {
@@ -857,18 +880,20 @@
         if (showMc) {
             var groups = {};
             mc.forEach(function (lim) { var n = name(lim, l); (groups[n.g] = groups[n.g] || []).push(n.v); });
-            var txt = Object.keys(groups).map(function (g) { return g + ': ' + groups[g].join(' lub '); }).join('; ');
-            note.appendChild(line('Wyniki zawężone do dowolnej z wartości: ', txt, '. ', 'Usuń te zawężenia', clearUrl(MC)));
+            var txt = Object.keys(groups).map(function (g) { return g + ': ' + groups[g].join(t(' lub ', ' or ')); }).join('; ');
+            note.appendChild(line(t('Wyniki zawężone do dowolnej z wartości: ', 'Results limited to any of: '), txt, '. ',
+                t('Usuń te zawężenia', 'Remove these limits'), clearUrl(MC)));
         }
         if (showEx) {
             var names = ex.map(function (lim) { var n = name(lim, l); return n.g + ': ' + n.v; }).join('; ');
-            note.appendChild(line('Wyniki nie zawierają: ', names, '. ', 'Usuń wszystkie wykluczenia', clearUrl(EX)));
+            note.appendChild(line(t('Wyniki nie zawierają: ', 'Results exclude: '), names, '. ',
+                t('Usuń wszystkie wykluczenia', 'Remove all exclusions'), clearUrl(EX)));
         }
         if (!OpacPlus.isOn()) {
             var b = document.createElement('button');
             b.type = 'button';
             b.className = 'btn btn-link p-0 align-baseline';
-            b.textContent = 'Włącz narzędzia, aby nimi zarządzać';
+            b.textContent = t('Włącz narzędzia, aby nimi zarządzać', 'Turn on tools to manage them');
             b.addEventListener('click', function () { OpacPlus.setOn(true); });
             var d = document.createElement('div');
             d.appendChild(b);

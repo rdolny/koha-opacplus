@@ -10,6 +10,9 @@ Bez włączenia przełącznika żaden dodatek się nie uruchamia, więc OPAC dzi
 Stan zapamiętuje przeglądarka czytelnika (localStorage), osobno na każdym komputerze.
 Przycisk ⚙ pozwala wyłączyć pojedyncze narzędzia z pakietu.
 
+## Język
+Teksty dodatków są w dwóch wersjach: polskiej i angielskiej. Wersja polska pokazuje się, gdy OPAC jest w języku polskim (atrybut `<html lang>` zaczyna się od `pl`, np. `pl-PL`), a we wszystkich pozostałych językach OPAC-a angielska. Język zmienia się razem z przełącznikiem języka Koha, bez osobnych ustawień. Nazwy grup faset i wartości pochodzą z Koha, więc są w języku interfejsu.
+
 ## Dodatki w pakiecie
 | id | Nazwa | Gdzie działa |
 |---|---|---|
@@ -29,20 +32,22 @@ Dopisz na końcu `OPACUserJS` blok:
 ```js
 OpacPlus.register({
     id: 'moje-narzedzie',
-    name: 'Nazwa w panelu',
-    description: 'Krótki opis',
+    name: OpacPlus.t('Nazwa w panelu', 'Name in the panel'),
+    description: OpacPlus.t('Krótki opis', 'Short description'),
     pages: ['results'],          // id <body>, np. opac-main, results, opac-detail, opac-user; albo '*'
     enable: function () { /* dodaj elementy / nasłuchy */ },
     disable: function () { /* usuń wszystko, co dodało enable */ }
 });
 ```
 
+Teksty widoczne dla czytelnika podawaj przez `OpacPlus.t('po polsku', 'in English')`: zwraca polski tekst w polskim OPAC-u, a angielski w pozostałych.
+
 Zasada: `disable()` musi cofnąć wszystko, co zrobiło `enable()`, bo przełącznik działa bez przeładowania strony.
 Style dodatku najlepiej uzależniać od klas, które dodatek dokłada (jak `opacplus-fw-h2`),
 albo od klasy `html.opacplus-on`, która jest obecna zawsze, gdy tryb jest włączony.
 
 ## API (konsola przeglądarki)
-`OpacPlus.isOn()`, `OpacPlus.setOn(true|false)`, `OpacPlus.toggle()`, `OpacPlus.setAddon(id, true|false)`, `OpacPlus.list()`, `OpacPlus.store.get/set(klucz, wartość)`.
+`OpacPlus.isOn()`, `OpacPlus.setOn(true|false)`, `OpacPlus.toggle()`, `OpacPlus.setAddon(id, true|false)`, `OpacPlus.list()`, `OpacPlus.lang` (`'pl'` albo `'en'`), `OpacPlus.t(pl, en)`, `OpacPlus.store.get/set(klucz, wartość)`.
 
 ## Uwagi
 - Przełącznik jest pływający (prawy dolny róg), bo działa niezależnie od motywu i nagłówka. Można go przenieść do paska nawigacji, jeśli wolisz.
