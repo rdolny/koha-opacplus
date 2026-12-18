@@ -1,0 +1,62 @@
+/* =====================================================================
+ * Poprawki OPAC dla wąskich ekranów (Koha 25.11)
+ * Wklej do preferencji systemowej OPACUserCSS. Niezależne od OPAC+:
+ * działają zawsze, bez przełącznika „Narzędzia”.
+ *
+ * Lista wyników (body#results), szerokość poniżej 768 px:
+ *  - okładka nie zajmuje osobnej kolumny: pole wyboru, numer i okładka
+ *    w pierwszej linii, opis pod nimi na całą szerokość;
+ *  - tło pasków (table-striped) na całym wierszu, nie na komórkach,
+ *    żeby w wierszu flex nie było białych prześwitów;
+ *  - pasek sortowania i działań (#floating) nie przykleja się do góry
+ *    ekranu, tylko przewija się razem ze stroną.
+ * ===================================================================== */
+@media (max-width: 767.98px) {
+
+    /* --- okładka nad opisem --- */
+    body#results .searchresults table.table,
+    body#results .searchresults table.table > tbody {
+        display: block;
+        width: 100%;
+    }
+    body#results .searchresults table.table > tbody > tr {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-start;
+        border-bottom: var(--bs-border-width) solid var(--bs-border-color);
+        background-color: var(--bs-table-bg);
+    }
+    body#results .searchresults table.table-striped > tbody > tr:nth-of-type(odd) {
+        background-color: var(--bs-table-striped-bg);
+    }
+    body#results .searchresults table.table > tbody > tr > td {
+        border-bottom: 0;
+        background-color: transparent;
+        box-shadow: none;
+    }
+    body#results .searchresults td.selectcol,
+    body#results .searchresults td.numcol,
+    body#results .searchresults td.itypecol {
+        flex: 0 0 auto;
+        width: auto;
+    }
+    body#results .searchresults td.covercol {
+        flex: 1 1 0;
+        min-width: 0;
+    }
+    body#results .searchresults td.bibliocol {
+        flex: 0 0 100%;
+        padding-top: 0;
+    }
+    body#results .searchresults td.covercol .cover-slider {
+        min-height: 0;
+        display: inline-block;
+    }
+    body#results .searchresults td.covercol img {
+        max-height: 160px;
+    }
+
+    /* --- pasek sortowania i działań przewija się ze stroną --- */
+    #floating.sticky { position: static; }
+    #floating.floating { box-shadow: none; }
+}

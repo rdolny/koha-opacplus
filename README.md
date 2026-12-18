@@ -13,6 +13,13 @@ Przycisk ⚙ pozwala wyłączyć pojedyncze narzędzia z pakietu.
 ## Język
 Teksty dodatków są w dwóch wersjach: polskiej i angielskiej. Wersja polska pokazuje się, gdy OPAC jest w języku polskim (atrybut `<html lang>` zaczyna się od `pl`, np. `pl-PL`), a we wszystkich pozostałych językach OPAC-a angielska. Język zmienia się razem z przełącznikiem języka Koha, bez osobnych ustawień. Nazwy grup faset i wartości pochodzą z Koha, więc są w języku interfejsu.
 
+## Poprawki dla wąskich ekranów (`opac-mobile.css`)
+Osobny plik, niezależny od OPAC+: wklej jego zawartość do `OPACUserCSS` (można bez `opacplus.css`).
+Działa zawsze, poniżej 768 px szerokości ekranu, na liście wyników:
+- okładka nie zajmuje osobnej kolumny: pole wyboru, numer i okładka są w pierwszej linii, opis pod nimi na całą szerokość;
+- tło pasków tabeli jest na całym wierszu, więc nie ma białych prześwitów;
+- pasek sortowania i działań (`#floating`) nie przykleja się do góry ekranu, tylko przewija się razem ze stroną.
+
 ## Dodatki w pakiecie
 | id | Nazwa | Gdzie działa |
 |---|---|---|
